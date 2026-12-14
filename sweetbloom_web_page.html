@@ -122,15 +122,22 @@ input,select,textarea{border-color:#eadbd3;background:#fffdfa;color:var(--ink)}
   <div class="card table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody id="expenseTable"></tbody></table></div>
  </section>
  <section class="page" id="calculator">
-  <div class="card"><h3>Batch cost & profit calculator</h3><p class="muted" style="font-size:13px">Choose each ingredient or packaging item you used. Enter the quantity used in the same unit as the supply record; costs are calculated automatically.</p>
-   <div class="section-head" style="margin-top:18px"><h3>Supplies used</h3><button class="btn soft small" type="button" onclick="addCostRow()">＋ Add supply</button></div>
+  <div class="card">
+   <h3>Batch cost & profit calculator</h3>
+   <p class="muted" style="font-size:13px">Use this when making one batch with different sizes or categories. Enter the ingredients for the whole mixture, then record production and sales separately for each product type.</p>
+   <div class="section-head" style="margin-top:20px"><h3>1. Ingredients used for the whole batch</h3><button class="btn soft small" type="button" onclick="addCostRow()">＋ Add ingredient</button></div>
    <div id="costRows" style="display:grid;gap:10px"></div>
-   <div class="notice" style="margin-top:14px">For packaging, enter the number of tubes used (pcs). The calculator uses this as the number of tubes produced, so you do not need to enter the yield separately.</div>
-   <div class="grid stats" style="margin-top:18px"><div class="card"><div class="stat-title">Total batch cost</div><div class="stat-value" id="batchCostDisplay">BND $0.00</div></div><div class="card"><div class="stat-title">Tubes produced (from packaging)</div><div class="stat-value" id="yieldDisplay">0</div></div><div class="card"><div class="stat-title">Cost per tube</div><div class="stat-value" id="costTube">BND $0.00</div></div></div>
-   <div class="section-head" style="margin-top:22px"><h3>Sales estimate</h3></div>
-   <div class="form-grid"><div class="field"><label>Product type</label><select id="calcProduct"><option value="standard-basic">Standard Basic — 3 pcs / $1</option><option value="standard-premium">Standard Premium — 2 pcs / $1</option><option value="baby-basic">Baby Basic — 5 pcs / $1</option><option value="baby-premium">Baby Premium — 4 pcs / $1</option></select></div><div class="field"><label>Quantity sold (pieces)</label><input id="soldQty" type="number" min="0" step="1" value="0"></div></div>
-   <div class="grid stats" style="margin-top:18px"><div class="card"><div class="stat-title">Estimated sales</div><div class="stat-value" id="calcSales">BND $0.00</div></div><div class="card"><div class="stat-title">Estimated gross profit</div><div class="stat-value" id="calcProfit">BND $0.00</div></div></div>
-   <p class="muted" id="calcHint" style="font-size:12px;margin-top:12px">Add your supplies above to calculate your batch cost.</p>
+   <div class="notice" style="margin-top:12px">Add each ingredient used in the combined mixture only once. Include flavour ingredients here too. Do not add packaging in this section.</div>
+   <div class="section-head" style="margin-top:24px"><h3>2. Production & packaging</h3></div>
+   <p class="muted" style="font-size:13px">Enter how many tubes you made for each category. Choose the matching packaging supply; the app calculates packaging cost automatically.</p>
+   <div class="table-wrap"><table><thead><tr><th>Product</th><th>Weight / tube</th><th>Produced</th><th>Packaging supply</th><th>Packaging cost</th></tr></thead><tbody id="productionRows"></tbody></table></div>
+   <div class="grid stats" style="margin-top:16px"><div class="card"><div class="stat-title">Ingredient cost</div><div class="stat-value" id="ingredientCostDisplay">BND $0.00</div></div><div class="card"><div class="stat-title">Packaging cost</div><div class="stat-value" id="packagingCostDisplay">BND $0.00</div></div><div class="card"><div class="stat-title">Total batch cost</div><div class="stat-value" id="batchCostDisplay">BND $0.00</div></div><div class="card"><div class="stat-title">Total tubes produced</div><div class="stat-value" id="yieldDisplay">0</div></div></div>
+   <div class="section-head" style="margin-top:24px"><h3>3. Sales & remaining stock</h3></div>
+   <p class="muted" style="font-size:13px">Enter the number of individual pieces sold. Leave sold quantities at zero for products with no sales.</p>
+   <div class="table-wrap"><table><thead><tr><th>Product</th><th>Produced</th><th>Sold (pcs)</th><th>Remaining</th><th>Sales</th><th>Cost / tube</th></tr></thead><tbody id="salesRows"></tbody></table></div>
+   <div class="section-head" style="margin-top:24px"><h3>4. Profit summary</h3></div>
+   <div class="grid stats" style="margin-top:16px"><div class="card"><div class="stat-title">Total sales</div><div class="stat-value" id="calcSales">BND $0.00</div></div><div class="card"><div class="stat-title">Cost of tubes sold</div><div class="stat-value" id="costSoldDisplay">BND $0.00</div></div><div class="card"><div class="stat-title">Estimated gross profit</div><div class="stat-value" id="calcProfit">BND $0.00</div></div><div class="card"><div class="stat-title">Cost of unsold stock</div><div class="stat-value" id="unsoldCostDisplay">BND $0.00</div></div></div>
+   <p class="muted" id="calcHint" style="font-size:12px;margin-top:12px">Add your ingredients, then enter production and sales quantities to see your estimated profit.</p>
   </div>
  </section>
  <section class="page" id="reports">
@@ -316,21 +323,66 @@ function closeSupplyModal(){closeModal('supplyModal');$('#supplyForm').reset();$
 function editSupply(i){let x=db.supplies[i];if(!x)return;let f=$('#supplyForm');f.elements.name.value=x.name;f.elements.category.value=x.category;f.elements.qty.value=x.qty;f.elements.unit.value=x.unit;f.elements.cost.value=x.cost;f.elements.editIndex.value=i;$('#supplyModalTitle').textContent='Edit supply';$('#supplySubmitBtn').textContent='Update supply';openModal('supplyModal')}
 $('#supplyForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target),i=f.get('editIndex'),item={name:f.get('name').trim(),category:f.get('category'),qty:+f.get('qty'),unit:f.get('unit'),cost:+f.get('cost')};if(i!==''&&Number.isInteger(+i)&&db.supplies[+i])db.supplies[+i]=item;else db.supplies.push(item);save();closeSupplyModal()});
 $('#expenseForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);db.expenses.push({date:f.get('date'),amount:+f.get('amount'),description:f.get('description'),category:f.get('category')});save();e.target.reset();closeModal('expenseModal')});
-let costRowCount=0;
+const calcProducts=[
+ {key:'standard-basic',name:'Standard Basic',weight:100,rate:1/3,packMatch:['basic','5×15','5x15']},
+ {key:'standard-premium',name:'Standard Premium',weight:130,rate:1/2,packMatch:['standard','5×19','5x19']},
+ {key:'baby-basic',name:'Baby Basic',weight:37,rate:1/5,packMatch:['baby']},
+ {key:'baby-premium',name:'Baby Premium',weight:37,rate:1/4,packMatch:['baby']}
+];
+function packagingOptions(selected=''){
+ return '<option value="">Choose packaging…</option>'+db.supplies.map((x,i)=>({x,i})).filter(o=>o.x.category==='Packaging'&&o.x.unit==='pcs').map(({x,i})=>`<option value="${i}" ${String(i)===String(selected)?'selected':''}>${esc(x.name)} — ${money(x.cost/Math.max(1,Number(x.qty)||1))}/pc</option>`).join('');
+}
 function addCostRow(selected='',qty=''){
  const host=$('#costRows'),row=document.createElement('div');row.className='form-grid cost-row';row.style.cssText='padding:12px;border:1px solid var(--line);border-radius:12px;align-items:end';
- const opts=db.supplies.map((x,i)=>`<option value="${i}" ${String(i)===String(selected)?'selected':''}>${esc(x.name)} (${esc(x.unit)})</option>`).join('');
- row.innerHTML=`<div class="field" style="grid-column:span 2"><label>Supply</label><select class="cost-supply"><option value="">Choose a supply…</option>${opts}</select></div><div class="field"><label>Quantity used</label><input class="cost-qty" type="number" min="0" step="any" value="${qty}" placeholder="e.g. 100"></div><div class="field"><label>Cost</label><div class="cost-line-cost" style="padding:11px 0;font-weight:700">BND $0.00</div></div><button type="button" class="btn soft small" style="height:42px" aria-label="Remove supply row">Remove</button>`;
+ const opts=db.supplies.map((x,i)=>({x,i})).filter(o=>o.x.category!=='Packaging').map(({x,i})=>`<option value="${i}" ${String(i)===String(selected)?'selected':''}>${esc(x.name)} (${esc(x.unit)})</option>`).join('');
+ row.innerHTML=`<div class="field full"><label>Ingredient / flavour supply</label><select class="cost-supply"><option value="">Choose an ingredient…</option>${opts}</select></div><div class="field"><label>Quantity used (supply unit)</label><input class="cost-qty" type="number" min="0" step="any" value="${esc(qty)}" placeholder="e.g. 100"></div><div class="field"><label>Ingredient cost</label><div class="cost-line-cost" style="padding:11px 0;font-weight:700">BND $0.00</div></div><button type="button" class="btn soft small" style="height:42px">Remove</button>`;
  row.querySelector('.cost-supply').addEventListener('change',calculate);row.querySelector('.cost-qty').addEventListener('input',calculate);row.querySelector('button').addEventListener('click',()=>{row.remove();calculate()});host.appendChild(row);calculate();
 }
+function buildProductionRows(){
+ $('#salesRows').innerHTML=calcProducts.map(p=>`<tr data-product="${p.key}"><td>${p.name}</td><td class="sales-produced">0</td><td><input class="sold-qty" type="number" min="0" max="0" step="1" value="0" style="width:76px" aria-label="${p.name} sold"></td><td class="sales-remaining">0</td><td class="sales-amount">BND $0.00</td><td class="sales-unit-cost">BND $0.00</td></tr>`).join('');
+ $('#salesRows .sold-qty').forEach(el=>el.addEventListener('input',calculate));
+ $('#productionRows').innerHTML=calcProducts.map((p,i)=>{
+  const match=db.supplies.findIndex(x=>x.category==='Packaging'&&x.unit==='pcs'&&p.packMatch.some(term=>x.name.toLowerCase().includes(term.toLowerCase())));
+  return `<tr data-product="${p.key}"><td><strong>${p.name}</strong></td><td>${p.weight}g</td><td><input class="prod-qty" type="number" min="0" step="1" value="0" style="width:76px" aria-label="${p.name} produced"></td><td><select class="prod-pack" aria-label="${p.name} packaging">${packagingOptions(match>=0?match:'')}</select></td><td class="prod-pack-cost">BND $0.00</td></tr>`;
+ }).join('');
+ $$('#productionRows .prod-qty,#productionRows .prod-pack').forEach(el=>el.addEventListener('input',calculate));
+}
 function calculate(){
- let total=0,packagingTubes=0;
- $$('#costRows .cost-row').forEach(row=>{let idx=row.querySelector('.cost-supply').value,q=Math.max(0,Number(row.querySelector('.cost-qty').value||0)),x=idx===''?null:db.supplies[Number(idx)],cost=x&&Number(x.qty)>0?(Number(x.cost)/Number(x.qty))*q:0;total+=cost;row.querySelector('.cost-line-cost').textContent=money(cost);if(x&&x.category==='Packaging'&&x.unit==='pcs')packagingTubes+=q});
- let [size,type]=$('#calcProduct').value.split('-'),rate=1/piecesPerDollar(size==='baby'?'Baby':'Standard',type==='premium'?'Premium':'Basic'),q=Math.max(0,Math.floor(Number($('#soldQty').value||0))),sales=rate*q,costPerTube=packagingTubes>0?total/packagingTubes:0;
- $('#batchCostDisplay').textContent=money(total);$('#yieldDisplay').textContent=String(packagingTubes);$('#costTube').textContent=money(costPerTube);$('#calcSales').textContent=money(sales);$('#calcProfit').textContent=money(sales-total);
- $('#calcHint').textContent=packagingTubes>0?`Cost per tube is based on ${packagingTubes} packaging pieces used. Gross profit = estimated sales − total batch cost.`:'Select a packaging supply measured in pcs and enter the number of tubes used to calculate cost per tube.';
+ let ingredientCost=0;
+ $$('#costRows .cost-row').forEach(row=>{
+  const idx=row.querySelector('.cost-supply').value,q=Math.max(0,Number(row.querySelector('.cost-qty').value)||0),x=idx===''?null:db.supplies[Number(idx)];
+  const cost=x&&Number(x.qty)>0?Number(x.cost)/Number(x.qty)*q:0;
+  ingredientCost+=cost;row.querySelector('.cost-line-cost').textContent=money(cost);
+ });
+ let totalProducedWeight=0,totalProduced=0,packagingCost=0,totalSales=0,costSold=0,unsoldCost=0;
+ const rows=calcProducts.map(p=>{
+  const production=$('#productionRows tr[data-product="'+p.key+'"]'),salesRow=$('#salesRows tr[data-product="'+p.key+'"]');
+  if(!production||!salesRow)return null;
+  const produced=Math.max(0,Math.floor(Number(production.querySelector('.prod-qty').value)||0));
+  const soldInput=salesRow.querySelector('.sold-qty'),sold=Math.min(produced,Math.max(0,Math.floor(Number(soldInput.value)||0)));
+  soldInput.max=String(produced);
+  if(Number(soldInput.value)!==sold)soldInput.value=String(sold);
+  const packIdx=production.querySelector('.prod-pack').value,pack=packIdx===''?null:db.supplies[Number(packIdx)];
+  const packUnit=pack&&pack.category==='Packaging'&&pack.unit==='pcs'&&Number(pack.qty)>0?Number(pack.cost)/Number(pack.qty):0;
+  production.querySelector('.prod-pack-cost').textContent=money(packUnit*produced);
+  totalProduced+=produced;totalProducedWeight+=produced*p.weight;packagingCost+=packUnit*produced;
+  return {p,produced,sold,packUnit,salesRow,missingPackaging:produced>0&&!pack};
+ }).filter(Boolean);
+ const ingredientPerGram=totalProducedWeight>0?ingredientCost/totalProducedWeight:0;
+ rows.forEach(({p,produced,sold,packUnit,salesRow})=>{
+  const remaining=produced-sold,unitCost=ingredientPerGram*p.weight+packUnit,sales=p.rate*sold;
+  salesRow.querySelector('.sales-produced').textContent=String(produced);
+  salesRow.querySelector('.sales-remaining').textContent=String(remaining);
+  salesRow.querySelector('.sales-amount').textContent=money(sales);
+  salesRow.querySelector('.sales-unit-cost').textContent=money(unitCost);
+  totalSales+=sales;costSold+=unitCost*sold;unsoldCost+=unitCost*remaining;
+ });
+ const totalCost=ingredientCost+packagingCost;
+ $('#ingredientCostDisplay').textContent=money(ingredientCost);$('#packagingCostDisplay').textContent=money(packagingCost);$('#batchCostDisplay').textContent=money(totalCost);$('#yieldDisplay').textContent=String(totalProduced);
+ $('#calcSales').textContent=money(totalSales);$('#costSoldDisplay').textContent=money(costSold);$('#calcProfit').textContent=money(totalSales-costSold);$('#unsoldCostDisplay').textContent=money(unsoldCost);
+ $('#calcHint').textContent=totalProduced>0?'Shared ingredient cost is allocated by tube weight (100g Standard Basic, 130g Standard Premium, 37g Baby). Gross profit = sales − cost of tubes sold. Sold quantities are capped at production.'+(rows.some(r=>r.missingPackaging)?' Choose packaging for every produced category to include its cost.':''):'Enter the number of tubes produced for each product to allocate ingredient costs and calculate the cost of unsold stock.';
 }
 function exportData(){let rows=[['type','date','customer/description','standard basic pcs','standard premium pcs','baby size pcs','baby basic pcs','baby premium pcs','amount','status']];db.sales.forEach(x=>rows.push(['Sale',x.date,x.customer,x.basic,x.premium,x.baby||0,x.babyBasic??'',x.babyPremium??'',x.total,x.payment]));db.orders.forEach(x=>rows.push(['Order',x.date,x.customer,x.basic,x.premium,x.baby||0,x.babyBasic??'',x.babyPremium??'',x.total,x.status]));db.expenses.forEach(x=>rows.push(['Expense',x.date,x.description,'','','','','',x.amount,'']));let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='sweetbloom-business-records.csv';a.click();URL.revokeObjectURL(a.href)}
-repriceOrders();render();if($('#costRows'))addCostRow();$('#calcProduct')?.addEventListener('change',calculate);$('#soldQty')?.addEventListener('input',calculate);calculate();
+repriceOrders();render();if($('#costRows')){buildProductionRows();addCostRow();}calculate();
 </script>
 </body></html>
